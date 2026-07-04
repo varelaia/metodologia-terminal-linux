@@ -73,16 +73,18 @@ fi
 pausa
 
 # ------------------------------------------------------------------------------
-# PASO 4: Node.js 20 LTS vía NodeSource (mejor que el node de apt, que suele ser viejo)
+# PASO 4: Node.js vía NodeSource (mejor que el node de apt, que suele ser viejo)
+# Node 24 = Active LTS en 2026 (EOL 2028). Node 22 = Maintenance LTS (EOL 2027).
 # ------------------------------------------------------------------------------
 echo -e "${GREEN}[PASO 4/5] Instalando Node.js (decisión de stack)...${NC}"
 
-if command -v node &>/dev/null && node -v | grep -q 'v20'; then
-    echo -e "✓ Node.js 20 ya está instalado: $(node --version)"
+# Si ya tienes node (cualquier versión), reportar y no reinstalar a ciegas.
+if command -v node &>/dev/null; then
+    echo -e "✓ Node.js ya está instalado: $(node --version) — manteniendo versión existente."
 else
-    echo -e "Para Node.js 20 LTS en Ubuntu/Debian se recomienda el repositorio NodeSource."
+    echo -e "Para Node.js en Ubuntu/Debian se recomienda el repositorio NodeSource."
     echo -e "${YELLOW}Opciones:${NC}"
-    echo -e "  a) Node 20 LTS vía NodeSource (recomendado, actualizado) [default]"
+    echo -e "  a) Node 24 Active LTS vía NodeSource (recomendado, EOL 2028) [default]"
     echo -e "  b) Node del repositorio de Ubuntu (versión oficial de la distro)"
     echo -e "  c) Omitir (ya lo gestiono con nvm/n/fnm)"
     read -r -p "¿Qué prefieres? [a/b/c]: " ELECCION_NODE
@@ -90,8 +92,8 @@ else
 
     case "$ELECCION_NODE" in
         a|A)
-            echo -e "Instalando Node 20 LTS vía NodeSource..."
-            curl -fsSL https://deb.nodesource.com/setup_20.x | sudo -E bash -
+            echo -e "Instalando Node 24 Active LTS vía NodeSource..."
+            curl -fsSL https://deb.nodesource.com/setup_24.x | sudo -E bash -
             sudo apt-get install -y nodejs
             ;;
         b|B)
