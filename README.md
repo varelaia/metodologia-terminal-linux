@@ -73,6 +73,37 @@ Ver [`docs/`](docs/) para el detalle.
 
 ---
 
+## Scope y ecosistema
+
+**Este repo es un slice** del ecosistema CPMAI: la capa de **terminal Linux** (aprovisionamiento, optimización, backup). No intenta ser la metodología completa — los gates de orquestación y gobernanza viven en skills separadas y se *referencian*, no se duplican aquí.
+
+**Lo que cubre este repo:**
+- Doctrina CPMAI (6 fases, Go/No-Go, gates `refutar`/`premortem`/`pre-flight`).
+- Scripts operativos para Ubuntu/Debian.
+- Patrones de mantenimiento probados en producción.
+
+**Skills del ecosistema CPMAI (no incluidas aquí):**
+
+| Skill | Función |
+|---|---|
+| `planteamiento` | Gate de entrada: define problema + root cause (Fase I) |
+| `clarifica-una-a-una` | Requisitos iterados, una pregunta a la vez |
+| `spec` | Especificación antes de build (Definition of Ready) |
+| `pre-flight` | Valida supuestos técnicos actuales (mounts, env, paths) |
+| `premortem` | Fracaso prospectivo antes de shipping/deploy |
+| `e2e` | Gate de salida (Definition of Done) |
+| `refutar` | Mata un claim/cifra antes de construir encima |
+| `sprint` | Conductor que encadena todos los gates en orden canónico |
+| `decision-matrix` | Elección multicriterio ponderada |
+| `palanca` | Leverage (Theory of Constraints + Pareto 80/20) |
+| `lean` / `lean-text` | Eliminar desperdicio en infra/código y prosa |
+| `iso-42001-aims` | Gobernanza ISO/IEC 42001 |
+| `orchestration-autonomy-tiers` | Niveles T0/T1/T2 de autonomía |
+
+Si tu sistema no tiene esos skills, el embudo se reduce a lo que este repo sí documenta (`refutar`/`premortem`/`pre-flight` en [`docs/premortem_gates.md`](docs/premortem_gates.md)).
+
+---
+
 ## Filosofía
 
 > La metodología debe ser **gate determinista**, no opt-in: lo opt-in se omite bajo
