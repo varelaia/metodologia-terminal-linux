@@ -46,6 +46,17 @@ if [ ! -e "$ORIGEN" ]; then
     exit 2
 fi
 
+# Blacklist de ORIGEN raíz/sistema. readlink -f resuelve symlinks que escapan.
+# Case EXACTO (no prefijo) para no bloquear subdirectorios legítimos como /var/lib/miapp.
+ORIGEN_ABS=$(readlink -f "$ORIGEN" 2>/dev/null || echo "$ORIGEN")
+case "$ORIGEN_ABS" in
+    /|/etc|/proc|/sys|/dev|/home|/root|/boot|/usr|/var|/bin|/sbin|/lib|/lib64)
+        echo -e "${RED}✗ ORIGEN rechazado: $ORIGEN_ABS — dir raíz/sistema (respaldo enorme o sensible).${NC}"
+        echo -e "${YELLOW}  Usar un subdirectorio específico: /opt/miapp/data, /var/lib/miapp, etc.${NC}"
+        exit 4
+        ;;
+esac
+
 mkdir -p "$DESTINO"
 TS=$(date -u '+%Y%m%dT%H%M%SZ')
 BASENAME=$(basename "$ORIGEN")
