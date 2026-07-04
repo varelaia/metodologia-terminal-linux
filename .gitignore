@@ -1,0 +1,22 @@
+# Logs
+*.log
+logs/
+
+# Temporales y backups locales
+*.tmp
+*.bak
+*~
+__pycache__/
+*.pyc
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Editor
+.vscode/
+.idea/
+*.swp
+
+# No subir salidas de ejecución de scripts
+*.tar.gz

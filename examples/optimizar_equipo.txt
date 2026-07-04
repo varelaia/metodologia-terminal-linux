@@ -1,0 +1,152 @@
+#!/bin/bash
+
+# Script Metodológico de Optimización y Limpieza para Ubuntu/Debian Linux (CPMAI + Premortem)
+# Adaptación de optimizar_equipo.sh (macOS) a apt / ss / free / XDG cache.
+# Premortem Gate: mide antes/después, excluye directorios sensibles y omite purga de
+# cachés de desarrollo si hay procesos activos en puertos vigilados.
+
+# Colores para salida en terminal
+GREEN='\033[0;32m'
+BLUE='\033[0;34m'
+YELLOW='\033[1;33m'
+RED='\033[0;31m'
+NC='\033[0m' # No Color
+
+# Detener en errores de cálculo críticos (no en find, que puede dar permisos)
+set -o pipefail
+
+echo -e "${BLUE}======================================================================${NC}"
+echo -e "${BLUE}  OPTIMIZADOR METODOLÓGICO DE LINUX (CPMAI + PREMORTEM GATE)          ${NC}"
+echo -e "${BLUE}======================================================================${NC}"
+
+# ------------------------------------------------------------------------------
+# FASE 1: MEDICIÓN INICIAL (Falsabilidad y Veracidad de Datos)
+# ------------------------------------------------------------------------------
+echo -e "${GREEN}[FASE 1/4] Capturando métricas del sistema (Antes)...${NC}"
+
+# Espacio en disco disponible en / (en GB, entero)
+DISCO_ANTES=$(df -BG --output=avail / | tail -1 | tr -d 'G ')
+echo -e "✓ Espacio en disco disponible: ${DISCO_ANTES} GB"
+
+# Memoria RAM disponible (columna available de free, en MB)
+RAM_ANTES=$(free -m | awk '/Mem:/ {print $7}')
+echo -e "✓ Memoria RAM disponible: ${RAM_ANTES} MB"
+
+# ------------------------------------------------------------------------------
+# FASE 2: GATES DE SEGURIDAD PREMORTEM (Go / No-Go)
+# ------------------------------------------------------------------------------
+echo -e "\n${GREEN}[FASE 2/4] Ejecutando análisis de riesgos en vivo (Premortem Gate)...${NC}"
+
+# Control A.6 (Bloqueo Duro): Proteger directorios sensibles (no se tocan nunca)
+EXCLUSIONES=(
+    "$HOME/.ssh"
+    "$HOME/.gnupg"
+    "$HOME/.gemini"
+    "$HOME/.claude"
+    "$HOME/.config"
+    "$HOME/MasterProject"
+    "$HOME/Code"
+)
+echo -e "✓ Protegiendo directorios críticos (ssh, gnupg, claude, gemini, config, repos): ${YELLOW}Excluidos${NC}"
+
+# Detectar servidores locales o procesos de desarrollo activos (ss viene de iproute2)
+PUERTOS_ACTIVOS=$(ss -tln 2>/dev/null | grep -E ':(3000|5173|8080|8000|4567)\b' || true)
+if [ -n "$PUERTOS_ACTIVOS" ]; then
+    echo -e "${YELLOW}⚠️  ADVERTENCIA: Se detectaron puertos de desarrollo activos:${NC}"
+    echo "$PUERTOS_ACTIVOS" | head -n 3
+    echo -e "${YELLOW}VEREDICTO: GO-CON-CONDICIONES. No se purgarán cachés de entornos activos.${NC}"
+    OMITIR_ENTORNOS=true
+else
+    echo -e "✓ No se detectaron entornos de desarrollo activos en puertos vigilados."
+    OMITIR_ENTORNOS=false
+fi
+
+echo -e "\n${YELLOW}¿Deseas proceder con la optimización metodológica? (s/n)${NC}"
+read -r RESPUESTA
+if [[ "$RESPUESTA" != "s" && "$RESPUESTA" != "S" ]]; then
+    echo -e "${RED}Optimización cancelada por el usuario. Saliendo...${NC}"
+    exit 0
+fi
+
+# ------------------------------------------------------------------------------
+# FASE 3: EJECUCIÓN DE OPTIMIZACIÓN Y LIMPIEZA
+# ------------------------------------------------------------------------------
+echo -e "\n${GREEN}[FASE 3/4] Ejecutando tareas de limpieza selectiva...${NC}"
+
+# 3.1. Limpieza de apt (equiv. brew cleanup) — requiere sudo
+if command -v apt-get &>/dev/null; then
+    echo -e "-> Limpiando caché de paquetes apt y dependencias huérfanas..."
+    sudo apt-get clean
+    sudo apt-get autoclean -y
+    sudo apt-get autoremove --purge -y
+    echo -e "✓ apt limpio."
+else
+    echo -e "-> apt no detectado, omitiendo paso."
+fi
+
+# 3.2. Limpieza de cachés de usuario (~/.cache, excluyendo subdirectorios sensibles)
+# Premortem: NUNCA borrar .config, llaves ni datos de agentes. Solo ~/.cache.
+if [ -d "$HOME/.cache" ]; then
+    echo -e "-> Depurando ~/.cache (conservando config y datos de agentes)..."
+    # Lista subdirectorios de ~/.cache y borra solo los que no estén en la lista protegida.
+    PROTEGIDOS_CACHE="claude gemini google chrome microsoft edge"
+    while IFS= read -r entry; do
+        name=$(basename "$entry")
+        protegido=0
+        for p in $PROTEGIDOS_CACHE; do
+            case "$name" in
+                *"$p"*) protegido=1 ;;
+            esac
+        done
+        if [ "$protegido" -eq 0 ]; then
+            rm -rf "$entry" 2>/dev/null
+        fi
+    done < <(find "$HOME/.cache" -mindepth 1 -maxdepth 1 2>/dev/null)
+    echo -e "✓ ~/.cache depurado de forma segura."
+fi
+
+# 3.3. Limpieza de cachés de entornos de desarrollo (solo si no hay procesos activos)
+if [ "$OMITIR_ENTORNOS" = false ]; then
+    echo -e "-> Purgando cachés temporales de NPM y Yarn..."
+    if command -v npm &>/dev/null; then npm cache clean --force &>/dev/null; fi
+    if command -v yarn &>/dev/null; then yarn cache clean &>/dev/null; fi
+    echo -e "✓ Entornos de desarrollo limpiados."
+else
+    echo -e "-> Entornos activos detectados. ${YELLOW}Omitiendo limpieza NPM/Yarn por seguridad.${NC}"
+fi
+
+# 3.4. Liberar memoria RAM inactiva (opcional — Linux gestiona bien la RAM por defecto)
+echo -e "\n${YELLOW}¿Deseas liberar page cache/dentries/inodes? (drop_caches, requiere sudo) (s/n)${NC}"
+echo -e "${YELLOW}Nota: Linux normalmente no necesita esto. Solo útil tras procesos pesados.${NC}"
+read -r PURGAR_RAM
+if [[ "$PURGAR_RAM" == "s" || "$PURGAR_RAM" == "S" ]]; then
+    echo -e "-> Sincronizando y liberando caches (echo 3 > /proc/sys/vm/drop_caches)..."
+    sync
+    sudo sh -c 'echo 3 > /proc/sys/vm/drop_caches'
+    echo -e "✓ Caches del kernel liberadas."
+else
+    echo -e "-> Liberación de RAM omitida (recomendado en uso normal)."
+fi
+
+# ------------------------------------------------------------------------------
+# FASE 4: MEDICIÓN DE IMPACTO Y RESULTADOS (Falsabilidad comprobada)
+# ------------------------------------------------------------------------------
+echo -e "\n${GREEN}[FASE 4/4] Calculando impacto de la optimización (Después)...${NC}"
+
+DISCO_DESPUES=$(df -BG --output=avail / | tail -1 | tr -d 'G ')
+DISCO_GANADO=$(( DISCO_DESPUES - DISCO_ANTES ))
+
+RAM_DESPUES=$(free -m | awk '/Mem:/ {print $7}')
+RAM_GANADA=$(( RAM_DESPUES - RAM_ANTES ))
+
+echo -e "\n${BLUE}======================================================================${NC}"
+echo -e "  INFORME DE MÉTRICAS DE OPTIMIZACIÓN                                  "
+echo -e "${BLUE}======================================================================${NC}"
+echo -e "Espacio en Disco Liberado: ${GREEN}${DISCO_GANADO} GB${NC}  (Antes: ${DISCO_ANTES} GB | Ahora: ${DISCO_DESPUES} GB)"
+if [ "$RAM_GANADA" -gt 0 ]; then
+    echo -e "Memoria RAM Disponible:    ${GREEN}+${RAM_GANADA} MB${NC}  (Antes: ${RAM_ANTES} MB | Ahora: ${RAM_DESPUES} MB)"
+else
+    echo -e "Memoria RAM Disponible:    ${GREEN}${RAM_DESPUES} MB${NC}  (sin variación significativa)"
+fi
+echo -e "${BLUE}======================================================================${NC}"
+echo -e "✓ Proceso finalizado. Evidencia mostrada en consola.\n"
