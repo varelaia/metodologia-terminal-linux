@@ -1,0 +1,4 @@
+# shellcheck config — metodologia-terminal-linux
+# Docs: https://github.com/koalaman/shellcheck/wiki/Directive
+severity=warning
+external-sources=true

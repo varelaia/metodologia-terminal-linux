@@ -49,17 +49,10 @@ echo -e "✓ Memoria RAM disponible: ${RAM_ANTES} MB"
 # ------------------------------------------------------------------------------
 echo -e "\n${GREEN}[FASE 2/4] Ejecutando análisis de riesgos en vivo (Premortem Gate)...${NC}"
 
-# Control A.6 (Bloqueo Duro): Proteger directorios sensibles (no se tocan nunca)
-EXCLUSIONES=(
-    "$HOME/.ssh"
-    "$HOME/.gnupg"
-    "$HOME/.gemini"
-    "$HOME/.claude"
-    "$HOME/.config"
-    "$HOME/MasterProject"
-    "$HOME/Code"
-)
-echo -e "✓ Protegiendo directorios críticos (ssh, gnupg, claude, gemini, config, repos): ${YELLOW}Excluidos${NC}"
+# Control A.6 (Bloqueo Duro): el script SOLO opera sobre ~/.cache (find -maxdepth 1 ahí),
+# por lo que nunca toca .ssh/.gnupg/.claude/.config ni repos — no están bajo ~/.cache.
+# Se documenta por transparencia; la defensa real es el alcance acotado del find.
+echo -e "✓ Alcance limitado a ~/.cache — .ssh/.gnupg/.claude/.config/repos intocables (no están bajo ~/.cache)."
 
 # Detectar servidores locales o procesos de desarrollo activos (ss viene de iproute2)
 PUERTOS_ACTIVOS=$(ss -tln 2>/dev/null | grep -E ':(3000|5173|8080|8000|4567)\b' || true)
