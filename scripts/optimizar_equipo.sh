@@ -15,6 +15,18 @@ NC='\033[0m' # No Color
 # Detener en errores de cálculo críticos (no en find, que puede dar permisos)
 set -o pipefail
 
+# ---------------- Parse de flags ----------------
+# --yes      : no pedir confirmaciones (para cron). Sigue respetando gates de exclusión.
+# --dry-run  : solo reportar qué haría, no ejecutar operaciones destructivas.
+YES=0
+DRY_RUN=0
+for arg in "$@"; do
+    case "$arg" in
+        --yes|-y) YES=1 ;;
+        --dry-run) DRY_RUN=1 ;;
+    esac
+done
+
 echo -e "${BLUE}======================================================================${NC}"
 echo -e "${BLUE}  OPTIMIZADOR METODOLÓGICO DE LINUX (CPMAI + PREMORTEM GATE)          ${NC}"
 echo -e "${BLUE}======================================================================${NC}"
@@ -61,11 +73,15 @@ else
     OMITIR_ENTORNOS=false
 fi
 
-echo -e "\n${YELLOW}¿Deseas proceder con la optimización metodológica? (s/n)${NC}"
-read -r RESPUESTA
-if [[ "$RESPUESTA" != "s" && "$RESPUESTA" != "S" ]]; then
-    echo -e "${RED}Optimización cancelada por el usuario. Saliendo...${NC}"
-    exit 0
+if [ "$YES" -eq 1 ]; then
+    echo -e "\n${YELLOW}Modo --yes: procediendo sin confirmación (cron-friendly).${NC}"
+else
+    echo -e "\n${YELLOW}¿Deseas proceder con la optimización metodológica? (s/n)${NC}"
+    read -r RESPUESTA
+    if [[ "$RESPUESTA" != "s" && "$RESPUESTA" != "S" ]]; then
+        echo -e "${RED}Optimización cancelada por el usuario. Saliendo...${NC}"
+        exit 0
+    fi
 fi
 
 # ------------------------------------------------------------------------------
@@ -75,21 +91,27 @@ echo -e "\n${GREEN}[FASE 3/4] Ejecutando tareas de limpieza selectiva...${NC}"
 
 # 3.1. Limpieza de apt (equiv. brew cleanup) — requiere sudo
 if command -v apt-get &>/dev/null; then
-    echo -e "-> Limpiando caché de paquetes apt y dependencias huérfanas..."
-    sudo apt-get clean
-    sudo apt-get autoclean -y
-    sudo apt-get autoremove --purge -y
-    echo -e "✓ apt limpio."
+    if [ "$DRY_RUN" -eq 1 ]; then
+        echo -e "${YELLOW}-> [dry-run] se ejecutaría: apt-get clean / autoclean / autoremove --purge${NC}"
+    else
+        echo -e "-> Limpiando caché de paquetes apt y dependencias huérfanas..."
+        sudo apt-get clean
+        sudo apt-get autoclean -y
+        sudo apt-get autoremove --purge -y
+        echo -e "✓ apt limpio."
+    fi
 else
     echo -e "-> apt no detectado, omitiendo paso."
 fi
 
 # 3.2. Limpieza de cachés de usuario (~/.cache, excluyendo subdirectorios sensibles)
 # Premortem: NUNCA borrar .config, llaves ni datos de agentes. Solo ~/.cache.
+# Allowlist precisa de subdirectorios cuyo borrado ROMPE apps (NO incluye pip/yarn,
+# que son caches seguras de limpiar).
+PROTEGIDOS_CACHE="jetbrains vscode-codium mozilla firefox google-chrome BraveSoftware chromium claude gemini yandex"
+CACHE_A_BORRAR=()
 if [ -d "$HOME/.cache" ]; then
-    echo -e "-> Depurando ~/.cache (conservando config y datos de agentes)..."
-    # Lista subdirectorios de ~/.cache y borra solo los que no estén en la lista protegida.
-    PROTEGIDOS_CACHE="claude gemini google chrome microsoft edge"
+    echo -e "-> Escaneando ~/.cache (conservando datos de agentes y apps)..."
     while IFS= read -r entry; do
         name=$(basename "$entry")
         protegido=0
@@ -98,27 +120,47 @@ if [ -d "$HOME/.cache" ]; then
                 *"$p"*) protegido=1 ;;
             esac
         done
-        if [ "$protegido" -eq 0 ]; then
-            rm -rf "$entry" 2>/dev/null
-        fi
+        [ "$protegido" -eq 0 ] && CACHE_A_BORRAR+=("$entry")
     done < <(find "$HOME/.cache" -mindepth 1 -maxdepth 1 2>/dev/null)
-    echo -e "✓ ~/.cache depurado de forma segura."
+
+    echo -e "   Subdirectorios a purgar (${#CACHE_A_BORRAR[@]}):"
+    for e in "${CACHE_A_BORRAR[@]}"; do echo -e "     - $(basename "$e")"; done
+
+    if [ "$DRY_RUN" -eq 1 ]; then
+        echo -e "${YELLOW}   [dry-run] No se borró nada. Re-ejecuta sin --dry-run para aplicar.${NC}"
+    else
+        for entry in "${CACHE_A_BORRAR[@]}"; do
+            rm -rf "$entry" 2>/dev/null
+        done
+        echo -e "✓ ~/.cache depurado de forma segura."
+    fi
+else
+    echo -e "-> ~/.cache no existe, omitiendo paso."
 fi
 
 # 3.3. Limpieza de cachés de entornos de desarrollo (solo si no hay procesos activos)
 if [ "$OMITIR_ENTORNOS" = false ]; then
-    echo -e "-> Purgando cachés temporales de NPM y Yarn..."
-    if command -v npm &>/dev/null; then npm cache clean --force &>/dev/null; fi
-    if command -v yarn &>/dev/null; then yarn cache clean &>/dev/null; fi
-    echo -e "✓ Entornos de desarrollo limpiados."
+    if [ "$DRY_RUN" -eq 1 ]; then
+        echo -e "${YELLOW}-> [dry-run] se ejecutaría: npm cache clean / yarn cache clean${NC}"
+    else
+        echo -e "-> Purgando cachés temporales de NPM y Yarn..."
+        if command -v npm &>/dev/null; then npm cache clean --force &>/dev/null; fi
+        if command -v yarn &>/dev/null; then yarn cache clean &>/dev/null; fi
+        echo -e "✓ Entornos de desarrollo limpiados."
+    fi
 else
     echo -e "-> Entornos activos detectados. ${YELLOW}Omitiendo limpieza NPM/Yarn por seguridad.${NC}"
 fi
 
 # 3.4. Liberar memoria RAM inactiva (opcional — Linux gestiona bien la RAM por defecto)
-echo -e "\n${YELLOW}¿Deseas liberar page cache/dentries/inodes? (drop_caches, requiere sudo) (s/n)${NC}"
-echo -e "${YELLOW}Nota: Linux normalmente no necesita esto. Solo útil tras procesos pesados.${NC}"
-read -r PURGAR_RAM
+if [ "$YES" -eq 1 ]; then
+    echo -e "\n${YELLOW}Modo --yes: saltando drop_caches (no se ejecuta en cron para evitar spike I/O).${NC}"
+    PURGAR_RAM="n"
+else
+    echo -e "\n${YELLOW}¿Deseas liberar page cache/dentries/inodes? (drop_caches, requiere sudo) (s/n)${NC}"
+    echo -e "${YELLOW}Nota: Linux normalmente no necesita esto. Solo útil tras procesos pesados.${NC}"
+    read -r PURGAR_RAM
+fi
 if [[ "$PURGAR_RAM" == "s" || "$PURGAR_RAM" == "S" ]]; then
     echo -e "-> Sincronizando y liberando caches (echo 3 > /proc/sys/vm/drop_caches)..."
     sync
