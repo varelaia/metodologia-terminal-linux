@@ -82,4 +82,10 @@ Ver [`docs/`](docs/) para el detalle.
 
 ## Licencia
 
-MIT. Úsalo, adáptalo, compártelo.
+MIT — ver [`LICENSE`](LICENSE). Úsalo, adáptalo, compártelo.
+
+## Créditos
+
+- **Doctrina CPMAI** consolidada de `CpmaiExpert` (agente interno, ops-center Mandalore / Varela Insights).
+- **Scripts** conceptualmente basados en el repo hermano [`-metodologia-terminal-macos`](https://github.com/varelaia/-metodologia-terminal-macos) (de Yarely Varela), re-escritos desde cero para Linux/Ubuntu (`apt`, `ss`, `free`, `~/.cache`).
+- **Patrones de mantenimiento** extraídos de crons reales en producción (Ubuntu 24.04), genéricos (nombres de servicio anonimizados).
