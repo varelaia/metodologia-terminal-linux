@@ -162,10 +162,24 @@ else
     read -r PURGAR_RAM
 fi
 if [[ "$PURGAR_RAM" == "s" || "$PURGAR_RAM" == "S" ]]; then
-    echo -e "-> Sincronizando y liberando caches (echo 3 > /proc/sys/vm/drop_caches)..."
-    sync
-    sudo sh -c 'echo 3 > /proc/sys/vm/drop_caches'
-    echo -e "✓ Caches del kernel liberadas."
+    # Gate: detectar DBs de estado activas (host o container).
+    # drop_caches con DB activa causa spike de I/O y queries lentas en producción.
+    DB_PROCS=$(pgrep -x -d ' ' 'postgres|mysqld|mariadbd|redis-server|mongod' 2>/dev/null || true)
+    DB_DOCKER=""
+    if command -v docker &>/dev/null; then
+        DB_DOCKER=$(docker ps --format '{{.Image}}' 2>/dev/null | grep -iE 'postgres|mysql|maria|redis|mongo' || true)
+    fi
+    if [ -n "$DB_PROCS" ] || [ -n "$DB_DOCKER" ]; then
+        echo -e "${RED}✗ ABORTADO: drop_caches con DB activa causa spike de I/O y queries lentas.${NC}"
+        [ -n "$DB_PROCS" ] && echo -e "${RED}  Procesos host: $DB_PROCS${NC}"
+        [ -n "$DB_DOCKER" ] && echo -e "${RED}  Containers: $(echo "$DB_DOCKER" | tr '\n' ' ')${NC}"
+        echo -e "${YELLOW}  Si aun así quieres proceder, libera manualmente: sudo sh -c 'echo 3 > /proc/sys/vm/drop_caches'${NC}"
+    else
+        echo -e "-> Sincronizando y liberando caches (echo 3 > /proc/sys/vm/drop_caches)..."
+        sync
+        sudo sh -c 'echo 3 > /proc/sys/vm/drop_caches'
+        echo -e "✓ Caches del kernel liberadas."
+    fi
 else
     echo -e "-> Liberación de RAM omitida (recomendado en uso normal)."
 fi
