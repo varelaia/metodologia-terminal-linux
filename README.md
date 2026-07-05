@@ -1,3 +1,6 @@
+<p align="center"><img src="assets/banner.svg" alt="metodologia-terminal-linux — Varela Insights" width="100%"></p>
+<p align="center">![Ubuntu](https://img.shields.io/badge/ubuntu-24.04-0a0e1a?style=flat-square) ![MIT](https://img.shields.io/badge/license-MIT-22c55e?style=flat-square) [![Varela Insights](https://img.shields.io/badge/by-Varela%20Insights-6aa0ff?style=flat-square)](https://www.varelainsights.com/)</p>
+
 # Metodología de Terminal Linux (CPMAI + Premortem)
 
 Metodología, scripts y patrones para **configurar, optimizar y operar** un entorno de
