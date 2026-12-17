@@ -18,6 +18,15 @@ Probado en producción sobre **Ubuntu 24.04 LTS**.
 
 ---
 
+
+## Ruta corta para terminales de IA
+
+Elige [Claude Code](https://github.com/varelaia/Claude-Installer), [Antigravity](https://github.com/varelaia/antigravity-installer), [Codex](https://developers.openai.com/codex/cli/) o [GLM](https://github.com/varelaia/glm-cli). Los instaladores de Claude y Antigravity descargan clientes nativos. Node es opcional para proyectos JavaScript.
+
+En escritorio, Antigravity puede usar el servicio de secretos de la sesión. Por SSH, verifica que el usuario tenga una sesión D-Bus y un llavero disponibles antes de iniciar el cliente. Un terminal remoto puede mostrar la versión aunque todavía falte autenticar. En WSL comprueba también la distribución y el usuario con la [guía de Ubuntu](https://github.com/varelaia/ubuntu-wsl2-guide).
+
+Comprueba el cliente instalado con `claude --version`, `agy --version` o `codex --version`. Después inicia sesión y pide una respuesta breve para verificar la cuenta. Puedes instalar los [skills públicos en español](https://github.com/varelaia/claude-skills-public) sobre la misma cuenta.
+
 ## ¿Qué contiene?
 
 ```

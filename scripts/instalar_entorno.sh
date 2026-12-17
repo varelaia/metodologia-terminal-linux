@@ -84,11 +84,11 @@ if command -v node &>/dev/null; then
 else
     echo -e "Para Node.js en Ubuntu/Debian se recomienda el repositorio NodeSource."
     echo -e "${YELLOW}Opciones:${NC}"
-    echo -e "  a) Node 24 Active LTS vía NodeSource (recomendado, EOL 2028) [default]"
+    echo -e "  a) Node 24 Active LTS vía NodeSource (recomendado, EOL 2028)"
     echo -e "  b) Node del repositorio de Ubuntu (versión oficial de la distro)"
-    echo -e "  c) Omitir (ya lo gestiono con nvm/n/fnm)"
+    echo -e "  c) Omitir (terminales de IA nativas) [default]"
     read -r -p "¿Qué prefieres? [a/b/c]: " ELECCION_NODE
-    ELECCION_NODE=${ELECCION_NODE:-a}
+    ELECCION_NODE=${ELECCION_NODE:-c}
 
     case "$ELECCION_NODE" in
         a|A)
@@ -101,7 +101,7 @@ else
             sudo apt-get install -y nodejs npm
             ;;
         c|C)
-            echo -e "${YELLOW}Node omitido. Asegúrate de tenerlo en tu PATH antes de usar el CLI.${NC}"
+            echo -e "${YELLOW}Node omitido. Puedes instalar los clientes nativos.${NC}"
             ;;
         *)
             echo -e "${RED}Opción no válida. Omitiendo Node.${NC}"
